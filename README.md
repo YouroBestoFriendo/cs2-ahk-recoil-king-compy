@@ -94,12 +94,4 @@ Download **AutoHotkey v1.1** straight from the **official sources**:
 KingCompy/
 ├── 📄 KingCompy.ahk        # Main AutoHotkey v1.1 script
 └── ⚙️ SakuraConfig.ini     # Auto-generated settings file
-<img width="634" height="285" alt="image" src="https://github.com/user-attachments/assets/c7afc159-7efe-4ece-b4b3-32b567676708" />
-<img width="340" height="249" alt="image" src="https://github.com/user-attachments/assets/cf4d6066-bcf0-4d5a-ba7a-bd15b6a30836" />
-<img width="345" height="53" alt="image" src="https://github.com/user-attachments/assets/77574304-094e-4143-958b-33eec6eb0c34" />
-<img width="665" height="643" alt="image" src="https://github.com/user-attachments/assets/94ad1c09-5ce3-4b39-985a-2d9e4f0e6514" />
-<img width="1428" height="749" alt="image" src="https://github.com/user-attachments/assets/6a8591aa-97d1-43a5-add6-6bc7e8fde415" />
-ctrl s to save the script then close it
-<img width="748" height="65" alt="image" src="https://github.com/user-attachments/assets/2b186407-d98d-4d85-854c-56df81631d99" />
-now run script
 
