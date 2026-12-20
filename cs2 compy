@@ -1,0 +1,3747 @@
+A_HotkeyInterval := 0
+
+;-- My minecraft funny mouse gun script (King Compy - Ultra-Fast Cyber Edition) --
+
+
+
+#SingleInstance Force
+
+#Persistent
+
+SetWorkingDir %A_ScriptDir%
+
+SendMode Input
+
+
+
+; Extreme Performance Latency Tweaks
+
+SetBatchLines, -1
+
+SetMouseDelay, -1
+
+SetKeyDelay, -1, -1
+
+SetWinDelay, -1
+
+SetControlDelay, -1
+
+
+
+; Global Config Defaults
+
+global ConfigFile := A_ScriptDir . "\SakuraConfig.ini"
+
+
+
+; Load Settings from INI or Set Defaults
+
+IniRead, sens, %ConfigFile%, Settings, InGameSens, 3.0
+
+IniRead, AutoPistolDelay, %ConfigFile%, Settings, PistolDelay, 300
+
+IniRead, EnableBulletLimit, %ConfigFile%, Settings, EnableBulletLimit, 0
+
+IniRead, MaxBullets, %ConfigFile%, Settings, MaxBullets, 7
+
+
+
+; Triggerbot Session Defaults (NOT loaded from INI to ensure fresh session state)
+
+global TB_Enabled := 0
+
+global TB_ShotDelay := 0
+
+global TB_HoldDuration := 100
+
+global TB_ColorSens := 25
+
+
+
+; Load Binds from INI or Set Defaults
+
+IniRead, key_AK, %ConfigFile%, Binds, AK, l
+
+IniRead, key_M4A1, %ConfigFile%, Binds, M4A1, .
+
+IniRead, key_M4A4, %ConfigFile%, Binds, M4A4, `,
+
+IniRead, key_Famas, %ConfigFile%, Binds, Famas, [
+
+IniRead, key_Galil, %ConfigFile%, Binds, Galil, ]
+
+IniRead, key_UMP, %ConfigFile%, Binds, UMP, F12
+
+IniRead, key_AUG, %ConfigFile%, Binds, AUG, Home
+
+IniRead, key_SG, %ConfigFile%, Binds, SG, End
+
+IniRead, key_HideGUI, %ConfigFile%, Binds, HideGUI, F9
+
+IniRead, key_RCoff, %ConfigFile%, Binds, RCoff, F11
+
+IniRead, key_Terminate, %ConfigFile%, Binds, Terminate, F10
+
+IniRead, key_CounterStrafe, %ConfigFile%, Binds, CounterStrafe, c
+
+IniRead, key_Triggerbot, %ConfigFile%, Binds, Triggerbot, XButton2
+
+
+
+zoomsens := 1
+
+key_shoot := "LButton"
+
+key_zoom := "LAlt"
+
+
+
+; GUI Visibility State
+
+global GuiVisible := true
+
+global TB_Unlocked := false
+
+
+
+; Counter-Strafe State Variables
+
+global CS_Enabled := false
+
+global IsTapping := false
+
+global LongStrafe := false
+
+global ActiveCSHotkey := ""
+
+global ActiveHideGUIHotkey := ""
+
+global ActiveTBHotkey := ""
+
+
+
+; Smart Hotbar & Auto-Pistol State Variables
+
+global IsPistolActive := false
+
+
+
+; Recoil Modifier Calculation
+
+modifier := 2.52 / sens
+
+
+
+; Gun Active Flags
+
+ak:=false, m4a1:=false, m4a4:=false, famas:=false, galil:=false, ump:=false, aug:=false, sg:=false
+
+global ActiveGunName := "None (OFF)"
+
+global LastGunProfile := ""
+
+
+
+; Intercept WM_GETMINMAXINFO to enforce minimum window dimensions during resize
+
+OnMessage(0x0024, "WM_GETMINMAXINFO")
+
+
+
+;-------------------------------------------------------------------------------
+
+; GUI CREATION (Tabbed Cyber Terminal + Resizable Window)
+
+;-------------------------------------------------------------------------------
+
+Gui, Main:New, +Resize +AlwaysOnTop +ToolWindow, 👑 King Terminal
+
+Gui, Color, 0D0A14, 18122B
+
+
+
+; Custom Header Panel
+
+Gui, Font, s16 Bold, Segoe UI Symbol
+
+Gui, Add, Text, x15 y10 w35 h30 cFFD700, 👑
+
+
+
+Gui, Font, s15 Bold, Consolas
+
+Gui, Add, Text, x52 y10 w160 h28 cFFD700, KING COMPY
+
+
+
+; Header Status Readouts
+
+Gui, Font, s9 Bold, Consolas
+
+Gui, Add, Text, x215 y8 w80 h16 c00E5FF, Active Gun:
+
+Gui, Add, Text, x295 y8 w110 h16 cFFD700 vActiveGunText, None (OFF)
+
+
+
+Gui, Add, Text, x215 y26 w80 h16 c00E5FF, CS Strafe:
+
+Gui, Add, Text, x295 y26 w110 h16 cFFD700 vCSStatusText, OFF
+
+
+
+; Decorative Header Line
+
+Gui, Add, Progress, x10 y48 w390 h2 BackgroundFFD700 c00E5FF vHeaderLine, 100
+
+
+
+; Add Tab Controller
+
+Gui, Font, s9 Bold, Consolas
+
+Gui, Add, Tab2, x10 y55 w390 h490 cFFD700 vMainTab gOnTabChange, Recoil Command|what we love
+
+
+
+;-------------------------------------------------------------------------------
+
+; TAB 1: RECOIL COMMAND & HOTKEYS
+
+;-------------------------------------------------------------------------------
+
+Gui, Tab, 1
+
+Gui, Add, GroupBox, x20 y85 w370 h450 cFFD700 vMainBox, ⚔️ Tactical Command Grid ⚔️
+
+Gui, Font, s8 Normal, Consolas
+
+
+
+Gui, Add, Text, x30 y110 w90 h20 cFFD700, [AK-47]
+
+Gui, Add, Hotkey, x125 y107 w250 h20 c00E5FF vhk_AK gUpdateBinds, %key_AK%
+
+
+
+Gui, Add, Text, x30 y135 w90 h20 cFFD700, [M4A1-S]
+
+Gui, Add, Hotkey, x125 y132 w250 h20 c00E5FF vhk_M4A1 gUpdateBinds, %key_M4A1%
+
+
+
+Gui, Add, Text, x30 y160 w90 h20 cFFD700, [M4A4]
+
+Gui, Add, Hotkey, x125 y157 w250 h20 c00E5FF vhk_M4A4 gUpdateBinds, %key_M4A4%
+
+
+
+Gui, Add, Text, x30 y185 w90 h20 cFFD700, [FAMAS]
+
+Gui, Add, Hotkey, x125 y182 w250 h20 c00E5FF vhk_Famas gUpdateBinds, %key_Famas%
+
+
+
+Gui, Add, Text, x30 y210 w90 h20 cFFD700, [GALIL]
+
+Gui, Add, Hotkey, x125 y207 w250 h20 c00E5FF vhk_Galil gUpdateBinds, %key_Galil%
+
+
+
+Gui, Add, Text, x30 y235 w90 h20 cFFD700, [UMP-45]
+
+Gui, Add, Hotkey, x125 y232 w250 h20 c00E5FF vhk_UMP gUpdateBinds, %key_UMP%
+
+
+
+Gui, Add, Text, x30 y260 w90 h20 cFFD700, [AUG]
+
+Gui, Add, Hotkey, x125 y257 w250 h20 c00E5FF vhk_AUG gUpdateBinds, %key_AUG%
+
+
+
+Gui, Add, Text, x30 y285 w90 h20 cFFD700, [SG 553]
+
+Gui, Add, Hotkey, x125 y282 w250 h20 c00E5FF vhk_SG gUpdateBinds, %key_SG%
+
+
+
+Gui, Add, Text, x30 y312 w90 h20 c00E5FF, [CS-STRAFE]
+
+Gui, Add, Hotkey, x125 y309 w250 h20 cFFD700 vhk_CSStrafe gUpdateBinds, %key_CounterStrafe%
+
+
+
+Gui, Add, Checkbox, x30 y338 w100 h20 cFFD700 vEnableBulletLimit gToggleBulletLimit, Limit (X)
+
+GuiControl, Main:, EnableBulletLimit, %EnableBulletLimit%
+
+Gui, Add, Text, x140 y340 w60 h20 cFFD700, Count:
+
+Gui, Add, Edit, x200 y337 w60 h20 c00E5FF Number vMaxBullets gUpdateBulletCount, %MaxBullets%
+
+Gui, Add, UpDown, vMyUpDown gUpdateBulletCount Range1-30, %MaxBullets%
+
+
+
+Gui, Add, Text, x30 y368 w90 h20 cFFD700, Pistol Delay
+
+Gui, Add, Edit, x125 y365 w250 h20 c00E5FF Number vInGamePistolDelay gUpdatePistolDelay, %AutoPistolDelay%
+
+
+
+Gui, Add, Text, x30 y396 w90 h20 cFFD700, In-Game Sens
+
+Gui, Add, Edit, x125 y393 w250 h20 c00E5FF vInGameSens gUpdateSens, %sens%
+
+
+
+Gui, Add, Text, x30 y425 w90 h20 c00E5FF, Hide/Show GUI
+
+Gui, Add, Hotkey, x125 y422 w250 h20 c00E5FF vhk_HideGUI gUpdateBinds, %key_HideGUI%
+
+
+
+Gui, Add, Text, x30 y453 w90 h20 cDAA520, Kill Recoil
+
+Gui, Add, Hotkey, x125 y450 w250 h20 cDAA520 vhk_RCoff gUpdateBinds, %key_RCoff%
+
+
+
+Gui, Add, Text, x30 y481 w90 h20 cFF3366, Terminate
+
+Gui, Add, Hotkey, x125 y478 w250 h20 cFF3366 vhk_Terminate gUpdateBinds, %key_Terminate%
+
+
+
+;-------------------------------------------------------------------------------
+
+; TAB 2: WHAT WE LOVE (PASSWORD PROTECTED TRIGGERBOT)
+
+;-------------------------------------------------------------------------------
+
+Gui, Tab, 2
+
+Gui, Add, GroupBox, x20 y85 w370 h450 c00E5FF vTBBox, 🎯 Confidential Settings 🎯
+
+
+
+; Ultra-Large, Super-Vibrant Animated Button
+
+Gui, Font, s22 Bold, Consolas
+
+Gui, Add, Text, x30 y110 w350 h60 cFF0000 Center vRGB_Button gUnlockTriggerbot, we love fortnite
+
+Gui, Font, s8 Normal, Consolas
+
+
+
+; Hidden Triggerbot Controls (Revealed after password)
+
+Gui, Add, Checkbox, x30 y115 w160 h20 cFFD700 vTB_Enabled gToggleTriggerbot Hidden, Enable Triggerbot
+
+GuiControl, Main:, TB_Enabled, %TB_Enabled%
+
+
+
+Gui, Add, Text, x30 y145 w100 h20 c00E5FF vlbl_TBKey Hidden, Activation Key
+
+Gui, Add, Hotkey, x135 y142 w240 h20 cFFD700 vhk_Triggerbot gUpdateBinds Hidden, %key_Triggerbot%
+
+
+
+; Dial 1: Shot Delay
+
+Gui, Add, Text, x30 y185 w340 h20 cFFD700 vlbl_TBDial1 Hidden, [Dial 1] Instant Delay (ms):
+
+Gui, Add, Slider, x30 y205 w340 h30 Range0-50 ToolTip vTB_ShotDelay gUpdateTBDials Hidden, %TB_ShotDelay%
+
+
+
+; Dial 2: Hold Duration
+
+Gui, Add, Text, x30 y250 w340 h20 cFFD700 vlbl_TBDial2 Hidden, [Dial 2] Minimum Spray Hold (ms):
+
+Gui, Add, Slider, x30 y270 w340 h30 Range10-300 ToolTip vTB_HoldDuration gUpdateTBDials Hidden, %TB_HoldDuration%
+
+
+
+; Dial 3: Expanded Color Sensitivity Range (1-255)
+
+Gui, Add, Text, x30 y315 w340 h20 cFFD700 vlbl_TBDial3 Hidden, [Dial 3] Pixel Color Tolerance (1-255):
+
+Gui, Add, Slider, x30 y335 w340 h30 Range1-255 ToolTip vTB_ColorSens gUpdateTBDials Hidden, %TB_ColorSens%
+
+
+
+Gui, Add, Text, x30 y385 w340 h40 c00E5FF vlbl_TBOpt Hidden, Optimization: Scans screen center at sub-millisecond speeds. Set Delay to 0ms for maximum reactivity.
+
+
+
+Gui, Show, w410 h560, 王 King Compy
+
+
+
+; Start Neon RGB Animation Loop for "we love fortnite" Text
+
+SetTimer, RGBTextTimer, 60
+
+
+
+;-------------------------------------------------------------------------------
+
+; OSD HUD OVERLAY CREATION
+
+;-------------------------------------------------------------------------------
+
+Gui, OSD:New, +AlwaysOnTop -Caption +ToolWindow +E0x20, King OSD
+
+Gui, OSD:Color, 000000
+
+Gui, OSD:Font, s10 Bold, Consolas
+
+Gui, OSD:Add, Text, vOSDText cFFD700, [👑 OFF | CS: OFF]
+
+Gui, OSD:Show, x15 y15 NoActivate
+
+WinSet, TransColor, 000000 220, King OSD
+
+
+
+; Initialize Hotkeys & OSD
+
+GoSub, RegisterHotkeys
+
+UpdateOSD()
+
+return
+
+
+
+;-------------------------------------------------------------------------------
+
+; HIGH-VIBRANCY RGB ANIMATION ENGINE
+
+;-------------------------------------------------------------------------------
+
+RGBTextTimer:
+
+    AnimateRGBText()
+
+return
+
+
+
+AnimateRGBText() {
+
+    static Hue := 0
+
+    if (TB_Unlocked) {
+
+        SetTimer, RGBTextTimer, Off
+
+        return
+
+    }
+
+    Hue := Mod(Hue + 18, 360)
+
+    color := HSVtoRGB(Hue, 1.0, 1.0)
+
+    GuiControl, Main:+c%color%, RGB_Button
+
+    GuiControl, Main:Text, RGB_Button, we love fortnite
+
+}
+
+
+
+HSVtoRGB(H, S, V) {
+
+    H := Mod(H, 360) / 60
+
+    i := Floor(H)
+
+    f := H - i
+
+    p := V * (1 - S)
+
+    q := V * (1 - S * f)
+
+    t := V * (1 - S * (1 - f))
+
+    if (i = 0)
+
+        r := V, g := t, b := p
+
+    else if (i = 1)
+
+        r := q, g := V, b := p
+
+    else if (i = 2)
+
+        r := p, g := V, b := t
+
+    else if (i = 3)
+
+        r := p, g := q, b := V
+
+    else if (i = 4)
+
+        r := t, g := p, b := V
+
+    else
+
+        r := V, g := p, b := q
+
+    SetFormat, IntegerFast, Hex
+
+    rgb := (Round(r * 255) << 16) | (Round(g * 255) << 8) | Round(b * 255)
+
+    SetFormat, IntegerFast, D
+
+    return SubStr("00000" . SubStr(rgb, 3), -5)
+
+}
+
+
+
+;-------------------------------------------------------------------------------
+
+; PASSWORD & TRIGGERBOT UNLOCK PROCEDURE
+
+;-------------------------------------------------------------------------------
+
+UnlockTriggerbot:
+
+if (TB_Unlocked)
+
+    return
+
+
+
+InputBox, PassInput, Access Required, Enter Access Password:, HIDE, 240, 140
+
+if (ErrorLevel)
+
+    return
+
+
+
+if (PassInput = "yesking") {
+
+    TB_Unlocked := true
+
+    GuiControl, Main:Hide, RGB_Button
+
+    
+
+    GuiControl, Main:Show, TB_Enabled
+
+    GuiControl, Main:Show, lbl_TBKey
+
+    GuiControl, Main:Show, hk_Triggerbot
+
+    GuiControl, Main:Show, lbl_TBDial1
+
+    GuiControl, Main:Show, TB_ShotDelay
+
+    GuiControl, Main:Show, lbl_TBDial2
+
+    GuiControl, Main:Show, TB_HoldDuration
+
+    GuiControl, Main:Show, lbl_TBDial3
+
+    GuiControl, Main:Show, TB_ColorSens
+
+    GuiControl, Main:Show, lbl_TBOpt
+
+} else {
+
+    MsgBox, 16, Access Denied, Incorrect Password!
+
+}
+
+return
+
+
+
+;-------------------------------------------------------------------------------
+
+; DYNAMIC RESIZING HANDLERS
+
+;-------------------------------------------------------------------------------
+
+GuiSize:
+
+    if (A_EventInfo = 1)
+
+        return
+
+
+
+    newW := A_GuiWidth
+
+    newH := A_GuiHeight
+
+
+
+    boxW := newW - 20
+
+    boxH := newH - 65
+
+    GuiControl, MoveDraw, MainTab, w%boxW% h%boxH%
+
+    GuiControl, MoveDraw, MainBox, w%boxW% h%boxH%
+
+    GuiControl, MoveDraw, TBBox, w%boxW% h%boxH%
+
+    
+
+    lineW := newW - 20
+
+    GuiControl, MoveDraw, HeaderLine, w%lineW%
+
+
+
+    controlW := newW - 160
+
+    if (controlW > 100) {
+
+        GuiControl, MoveDraw, hk_AK, w%controlW%
+
+        GuiControl, MoveDraw, hk_M4A1, w%controlW%
+
+        GuiControl, MoveDraw, hk_M4A4, w%controlW%
+
+        GuiControl, MoveDraw, hk_Famas, w%controlW%
+
+        GuiControl, MoveDraw, hk_Galil, w%controlW%
+
+        GuiControl, MoveDraw, hk_UMP, w%controlW%
+
+        GuiControl, MoveDraw, hk_AUG, w%controlW%
+
+        GuiControl, MoveDraw, hk_SG, w%controlW%
+
+        GuiControl, MoveDraw, hk_CSStrafe, w%controlW%
+
+        GuiControl, MoveDraw, InGamePistolDelay, w%controlW%
+
+        GuiControl, MoveDraw, InGameSens, w%controlW%
+
+        GuiControl, MoveDraw, hk_HideGUI, w%controlW%
+
+        GuiControl, MoveDraw, hk_RCoff, w%controlW%
+
+        GuiControl, MoveDraw, hk_Terminate, w%controlW%
+
+        GuiControl, MoveDraw, hk_Triggerbot, w%controlW%
+
+    }
+
+return
+
+
+
+WM_GETMINMAXINFO(lParam) {
+
+    NumPut(410, lParam + 24, "Int")
+
+    NumPut(560, lParam + 28, "Int")
+
+    return 0
+
+}
+
+
+
+OnTabChange:
+
+return
+
+
+
+RegisterHotkeys:
+
+if (ActiveCSHotkey != "") {
+
+    try Hotkey, % "*$" . ActiveCSHotkey, ToggleCS, Off
+
+}
+
+if (ActiveHideGUIHotkey != "") {
+
+    try Hotkey, % "*~" . ActiveHideGUIHotkey, ToggleGuiVisibility, Off
+
+}
+
+if (ActiveTBHotkey != "") {
+
+    try Hotkey, % "*$" . ActiveTBHotkey, ExecuteTriggerbot, Off
+
+}
+
+
+
+Hotkey, % "*~" . key_AK, Select_AK, On
+
+Hotkey, % "*~" . key_M4A1, Select_M4A1, On
+
+Hotkey, % "*~" . key_M4A4, Select_M4A4, On
+
+Hotkey, % "*~" . key_Famas, Select_Famas, On
+
+Hotkey, % "*~" . key_Galil, Select_Galil, On
+
+Hotkey, % "*~" . key_UMP, Select_UMP, On
+
+Hotkey, % "*~" . key_AUG, Select_AUG, On
+
+Hotkey, % "*~" . key_SG, Select_SG, On
+
+Hotkey, % "*~" . key_RCoff, Select_Off, On
+
+Hotkey, % "*~" . key_Terminate, TerminateScript, On
+
+
+
+ActiveHideGUIHotkey := key_HideGUI
+
+Hotkey, % "*~" . ActiveHideGUIHotkey, ToggleGuiVisibility, On
+
+
+
+ActiveCSHotkey := key_CounterStrafe
+
+Hotkey, % "*$" . ActiveCSHotkey, ToggleCS, On
+
+
+
+ActiveTBHotkey := key_Triggerbot
+
+if (key_Triggerbot != "") {
+
+    Hotkey, % "*$" . ActiveTBHotkey, ExecuteTriggerbot, On
+
+}
+
+return
+
+
+
+ToggleGuiVisibility:
+
+    GuiVisible := !GuiVisible
+
+    if (GuiVisible)
+
+        Gui, Main:Show
+
+    else
+
+        Gui, Main:Hide
+
+return
+
+
+
+UpdateOSD() {
+
+    global ActiveGunName, CS_Enabled, LongStrafe
+
+    csState := !CS_Enabled ? "OFF" : (LongStrafe ? "LONG HOLD" : "TOGGLED")
+
+    GuiControl, Main:, ActiveGunText, %ActiveGunName%
+
+    GuiControl, Main:, CSStatusText, %csState%
+
+    GuiControl, OSD:, OSDText, [👑 %ActiveGunName% | CS: %csState%]
+
+}
+
+
+
+UpdateSens:
+
+Gui, Main:Submit, NoHide
+
+if (InGameSens > 0) {
+
+    sens := InGameSens
+
+    modifier := 2.52 / sens
+
+    IniWrite, %sens%, %ConfigFile%, Settings, InGameSens
+
+}
+
+return
+
+
+
+UpdatePistolDelay:
+
+Gui, Main:Submit, NoHide
+
+if (InGamePistolDelay > 0) {
+
+    AutoPistolDelay := InGamePistolDelay
+
+    IniWrite, %AutoPistolDelay%, %ConfigFile%, Settings, PistolDelay
+
+}
+
+return
+
+
+
+ToggleTriggerbot:
+
+Gui, Main:Submit, NoHide
+
+UpdateOSD()
+
+return
+
+
+
+UpdateTBDials:
+
+Gui, Main:Submit, NoHide
+
+return
+
+
+
+SaveConfigToINI() {
+
+    global
+
+    IniWrite, %sens%, %ConfigFile%, Settings, InGameSens
+
+    IniWrite, %AutoPistolDelay%, %ConfigFile%, Settings, PistolDelay
+
+    IniWrite, %EnableBulletLimit%, %ConfigFile%, Settings, EnableBulletLimit
+
+    IniWrite, %MaxBullets%, %ConfigFile%, Settings, MaxBullets
+
+
+
+    IniWrite, %key_AK%, %ConfigFile%, Binds, AK
+
+    IniWrite, %key_M4A1%, %ConfigFile%, Binds, M4A1
+
+    IniWrite, %key_M4A4%, %ConfigFile%, Binds, M4A4
+
+    IniWrite, %key_Famas%, %ConfigFile%, Binds, Famas
+
+    IniWrite, %key_Galil%, %ConfigFile%, Binds, Galil
+
+    IniWrite, %key_UMP%, %ConfigFile%, Binds, UMP
+
+    IniWrite, %key_AUG%, %ConfigFile%, Binds, AUG
+
+    IniWrite, %key_SG%, %ConfigFile%, Binds, SG
+
+    IniWrite, %key_HideGUI%, %ConfigFile%, Binds, HideGUI
+
+    IniWrite, %key_RCoff%, %ConfigFile%, Binds, RCoff
+
+    IniWrite, %key_Terminate%, %ConfigFile%, Binds, Terminate
+
+    IniWrite, %key_CounterStrafe%, %ConfigFile%, Binds, CounterStrafe
+
+    IniWrite, %key_Triggerbot%, %ConfigFile%, Binds, Triggerbot
+
+}
+
+
+
+;-------------------------------------------------------------------------------
+
+; ULTRA-FAST TRIGGERBOT ENGINE
+
+;-------------------------------------------------------------------------------
+
+ExecuteTriggerbot:
+
+if (!TB_Unlocked || !TB_Enabled)
+
+    return
+
+
+
+CenterX := A_ScreenWidth // 2
+
+CenterY := A_ScreenHeight // 2
+
+
+
+PixelGetColor, InitialColor, %CenterX%, %CenterY%, RGB
+
+
+
+while GetKeyState(ActiveTBHotkey, "P") {
+
+    PixelSearch, TargetX, TargetY, CenterX-1, CenterY-1, CenterX+1, CenterY+1, %InitialColor%, %TB_ColorSens%, Fast RGB
+
+    if (ErrorLevel) {
+
+        if (TB_ShotDelay > 0)
+
+            DllCall("kernel32\Sleep", "UInt", TB_ShotDelay)
+
+            
+
+        GoSub, FireTriggerbotWithRecoil
+
+        
+
+        if (TB_HoldDuration > 0)
+
+            DllCall("kernel32\Sleep", "UInt", TB_HoldDuration)
+
+    }
+
+    DllCall("kernel32\Sleep", "UInt", 1)
+
+}
+
+return
+
+
+
+FireTriggerbotWithRecoil:
+
+DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+GoSub, *~$LButton
+
+DllCall("mouse_event", uint, 4, int, 0, int, 0, uint, 0, int, 0)
+
+return
+
+
+
+;-------------------------------------------------------------------------------
+
+; SMART HOTBAR & AUTO-PISTOL ENGINE
+
+;-------------------------------------------------------------------------------
+
+*~$1::
+
+    IsPistolActive := false
+
+    if (LastGunProfile != "") {
+
+        GoSub, Select_%LastGunProfile%
+
+    }
+
+return
+
+
+
+*~$2::
+
+    ak:=false, m4a1:=false, m4a4:=false, famas:=false, galil:=false, ump:=false, aug:=false, sg:=false
+
+    IsPistolActive := true
+
+    ActiveGunName := "Secondary (Pistol)"
+
+    UpdateOSD()
+
+return
+
+
+
+*~$3::
+
+*~$4::
+
+*~$5::
+
+    IsPistolActive := false
+
+    GoSub, Select_Off
+
+return
+
+
+
+;-------------------------------------------------------------------------------
+
+; HOTKEY HANDLERS FOR WEAPON SELECTION
+
+;-------------------------------------------------------------------------------
+
+Select_AK:
+
+SoundPlay, %A_ScriptDir%\1.mp3
+
+ak:=true, m4a1:=false, m4a4:=false, famas:=false, galil:=false, ump:=false, aug:=false, sg:=false
+
+IsPistolActive := false
+
+ActiveGunName := "AK-47", LastGunProfile := "AK"
+
+UpdateOSD()
+
+return
+
+
+
+Select_M4A1:
+
+SoundPlay, %A_ScriptDir%\2.mp3
+
+m4a1:=true, ak:=false, m4a4:=false, famas:=false, galil:=false, ump:=false, aug:=false, sg:=false
+
+IsPistolActive := false
+
+ActiveGunName := "M4A1-S", LastGunProfile := "M4A1"
+
+UpdateOSD()
+
+return
+
+
+
+Select_M4A4:
+
+SoundPlay, %A_ScriptDir%\3.mp3
+
+m4a4:=true, ak:=false, m4a1:=false, famas:=false, galil:=false, ump:=false, aug:=false, sg:=false
+
+IsPistolActive := false
+
+ActiveGunName := "M4A4", LastGunProfile := "M4A4"
+
+UpdateOSD()
+
+return
+
+
+
+Select_Famas:
+
+SoundPlay, %A_ScriptDir%\4.mp3
+
+famas:=true, ak:=false, m4a1:=false, m4a4:=false, galil:=false, ump:=false, aug:=false, sg:=false
+
+IsPistolActive := false
+
+ActiveGunName := "FAMAS", LastGunProfile := "Famas"
+
+UpdateOSD()
+
+return
+
+
+
+Select_Galil:
+
+SoundPlay, %A_ScriptDir%\5.mp3
+
+galil:=true, ak:=false, m4a1:=false, m4a4:=false, famas:=false, ump:=false, aug:=false, sg:=false
+
+IsPistolActive := false
+
+ActiveGunName := "Galil", LastGunProfile := "Galil"
+
+UpdateOSD()
+
+return
+
+
+
+Select_UMP:
+
+SoundPlay, %A_ScriptDir%\6.mp3
+
+ump:=true, ak:=false, m4a1:=false, m4a4:=false, famas:=false, galil:=false, aug:=false, sg:=false
+
+IsPistolActive := false
+
+ActiveGunName := "UMP-45", LastGunProfile := "UMP"
+
+UpdateOSD()
+
+return
+
+
+
+Select_AUG:
+
+SoundPlay, %A_ScriptDir%\10.mp3
+
+aug:=true, ump:=false, ak:=false, m4a1:=false, m4a4:=false, famas:=false, galil:=false, sg:=false
+
+IsPistolActive := false
+
+ActiveGunName := "AUG", LastGunProfile := "AUG"
+
+UpdateOSD()
+
+return
+
+
+
+Select_SG:
+
+SoundPlay, %A_ScriptDir%\9.mp3
+
+sg:=true, ump:=false, ak:=false, m4a1:=false, m4a4:=false, famas:=false, galil:=false, aug:=false
+
+IsPistolActive := false
+
+ActiveGunName := "SG 553", LastGunProfile := "SG"
+
+UpdateOSD()
+
+return
+
+
+
+Select_Off:
+
+SoundPlay, %A_ScriptDir%\7.mp3
+
+ak:=false, m4a1:=false, m4a4:=false, famas:=false, galil:=false, ump:=false, aug:=false, sg:=false
+
+IsPistolActive := false
+
+ActiveGunName := "None (OFF)"
+
+UpdateOSD()
+
+return
+
+
+
+TerminateScript:
+
+SoundPlay, %A_ScriptDir%\8.mp3
+
+SaveConfigToINI()
+
+Sleep 1000
+
+ExitApp
+
+return
+
+
+
+;-------------------------------------------------------------------------------
+
+; COUNTER-STRAFE MODULE
+
+;-------------------------------------------------------------------------------
+
+ToggleCS:
+
+    if (A_PriorHotkey = A_ThisHotkey && A_TimeSincePriorHotkey < 300) {
+
+        CS_Enabled := true
+
+        LongStrafe := true
+
+        UpdateOSD()
+
+        return
+
+    }
+
+
+
+    CS_Enabled := !CS_Enabled
+
+    LongStrafe := false
+
+    if (!CS_Enabled) {
+
+        Send, {a up}{d up}
+
+        IsTapping := false
+
+    }
+
+    UpdateOSD()
+
+return
+
+
+
+*~$a up::
+
+    if (CS_Enabled && !IsTapping && !GetKeyState("d", "P") && !GetKeyState("w", "P") && !GetKeyState("s", "P") && !GetKeyState("Ctrl", "P")) {
+
+        IsTapping := true
+
+        Send, {d down}
+
+        if (!LongStrafe) {
+
+            Sleep, 100
+
+            Send, {d up}
+
+            IsTapping := false
+
+        }
+
+    }
+
+return
+
+
+
+*~$d up::
+
+    if (CS_Enabled && !IsTapping && !GetKeyState("a", "P") && !GetKeyState("w", "P") && !GetKeyState("s", "P") && !GetKeyState("Ctrl", "P")) {
+
+        IsTapping := true
+
+        Send, {a down}
+
+        if (!LongStrafe) {
+
+            Sleep, 100
+
+            Send, {a up}
+
+            IsTapping := false
+
+        }
+
+    }
+
+return
+
+
+
+*~$w::
+
+    if (IsTapping || LongStrafe) {
+
+        Send, {a up}{d up}
+
+        IsTapping := false
+
+        LongStrafe := false
+
+        UpdateOSD()
+
+    }
+
+return
+
+
+
+*~$s::
+
+    if (IsTapping && !LongStrafe) {
+
+        Send, {a up}{d up}
+
+        IsTapping := false
+
+    }
+
+return
+
+
+
+*~$Numpad0::
+
+    CS_Enabled := false
+
+    LongStrafe := false
+
+    Send, {a up}{d up}
+
+    IsTapping := false
+
+    UpdateOSD()
+
+return
+
+
+
+;-------------------------------------------------------------------------------
+
+; RECOIL & AUTO-PISTOL EXECUTION
+
+;-------------------------------------------------------------------------------
+
+*~$LButton::
+
+if (IsPistolActive) {
+
+    while GetKeyState("LButton", "P") {
+
+        DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+        DllCall("mouse_event", uint, 4, int, 0, int, 0, uint, 0, int, 0)
+
+        Sleep, %AutoPistolDelay%
+
+    }
+
+    return
+
+}
+
+
+
+if (!ak && !m4a1 && !m4a4 && !famas && !galil && !ump && !aug && !sg)
+
+    return
+
+
+
+bulletCount := 0
+
+
+
+;AK-47
+
+if ak
+
+{
+
+    DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+    sleep 50
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 7*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 4*modifier, "UInt", 19*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -3*modifier, "UInt", 29*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -1*modifier, "UInt", 31*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 13*modifier, "UInt", 31*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 8*modifier, "UInt", 28*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 13*modifier, "UInt", 21*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -17*modifier, "UInt", 12*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -42*modifier, "UInt", -3*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -21*modifier, "UInt", 2*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 12*modifier, "UInt", 11*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -15*modifier, "UInt", 7*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -26*modifier, "UInt", -8*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -3*modifier, "UInt", 4*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 40*modifier, "UInt", 1*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 19*modifier, "UInt", 7*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 14*modifier, "UInt", 10*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 27*modifier, "UInt", 0*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 33*modifier, "UInt", -10*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -21*modifier, "UInt", -2*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 7*modifier, "UInt", 3*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -7*modifier, "UInt", 9*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -8*modifier, "UInt", 4*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 19*modifier, "UInt", -3*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 5*modifier, "UInt", 6*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -20*modifier, "UInt", -1*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -33*modifier, "UInt", -4*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -45*modifier, "UInt", -21*modifier)
+
+    sleep 99
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -14*modifier, "UInt", 1*modifier)
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+}
+
+;M4A1-S
+
+else if m4a1
+
+{
+
+    DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+    sleep 15
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 1*modifier, "UInt", 6*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 0*modifier, "UInt", 4*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 14*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 4*modifier, "UInt", 18*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -6*modifier, "UInt", 21*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 24*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 14*modifier, "UInt", 14*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 8*modifier, "UInt", 12*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 18*modifier, "UInt", 5*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 10*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -14*modifier, "UInt", 5*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -25*modifier, "UInt", -3*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -19*modifier, "UInt", 0*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -22*modifier, "UInt", -3*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 1*modifier, "UInt", 3*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 8*modifier, "UInt", 3*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -9*modifier, "UInt", 1*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -13*modifier, "UInt", -2*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 3*modifier, "UInt", 2*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 1*modifier, "UInt", 1*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+}
+
+;M4A4
+
+else if m4a4
+
+{
+
+    DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+    sleep 15
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 2*modifier, "UInt", 7*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 0*modifier, "UInt", 9*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -6*modifier, "UInt", 16*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 7*modifier, "UInt", 21*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -9*modifier, "UInt", 23*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -5*modifier, "UInt", 27*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 16*modifier, "UInt", 15*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 11*modifier, "UInt", 13*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 22*modifier, "UInt", 5*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 11*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -18*modifier, "UInt", 6*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -30*modifier, "UInt", -4*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -24*modifier, "UInt", 0*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -25*modifier, "UInt", -6*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 0*modifier, "UInt", 4*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 8*modifier, "UInt", 4*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -11*modifier, "UInt", 1*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -13*modifier, "UInt", -2*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 2*modifier, "UInt", 2*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 33*modifier, "UInt", -1*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 10*modifier, "UInt", 6*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 27*modifier, "UInt", 3*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 10*modifier, "UInt", 2*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 11*modifier, "UInt", 0*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -12*modifier, "UInt", 0*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 6*modifier, "UInt", 5*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 4*modifier, "UInt", 5*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 3*modifier, "UInt", 1*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 4*modifier, "UInt", -1*modifier)
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+}
+
+;FAMAS
+
+else if famas
+
+{
+
+    DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+    sleep 30
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 5*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 1*modifier, "UInt", 4*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -6*modifier, "UInt", 10*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -1*modifier, "UInt", 17*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 0*modifier, "UInt", 20*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 14*modifier, "UInt", 18*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 16*modifier, "UInt", 12*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -6*modifier, "UInt", 12*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -20*modifier, "UInt", 8*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -16*modifier, "UInt", 5*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -13*modifier, "UInt", 2*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 4*modifier, "UInt", 5*modifier)
+
+    sleep 87
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 23*modifier, "UInt", 4*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 12*modifier, "UInt", 6*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 20*modifier, "UInt", -3*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 5*modifier, "UInt", 0*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 15*modifier, "UInt", 0*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 3*modifier, "UInt", 5*modifier)
+
+    sleep 80
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 3*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -25*modifier, "UInt", -1*modifier)
+
+    sleep 80
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -3*modifier, "UInt", 2*modifier)
+
+    sleep 84
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 11*modifier, "UInt", 0*modifier)
+
+    sleep 80
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 15*modifier, "UInt", -7*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 15*modifier, "UInt", -10*modifier)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+}
+
+;Galil
+
+else if galil
+
+{
+
+    DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+    sleep 10
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 4*modifier, "UInt", 4*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -2*modifier, "UInt", 5*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 6*modifier, "UInt", 10*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 12*modifier, "UInt", 15*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -1*modifier, "UInt", 21*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 2*modifier, "UInt", 24*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 6*modifier, "UInt", 16*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 11*modifier, "UInt", 10*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 14*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -22*modifier, "UInt", 8*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -30*modifier, "UInt", -3*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -29*modifier, "UInt", -13*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -9*modifier, "UInt", 8*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -12*modifier, "UInt", 2*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -7*modifier, "UInt", 1*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 0*modifier, "UInt", 1*modifier)
+
+    sleep 50
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 4*modifier, "UInt", 7*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 25*modifier, "UInt", 7*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 14*modifier, "UInt", 4*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 25*modifier, "UInt", -3*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 31*modifier, "UInt", -9*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 6*modifier, "UInt", 3*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -12*modifier, "UInt", 3*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 13*modifier, "UInt", -1*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 10*modifier, "UInt", -1*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 16*modifier, "UInt", -4*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -9*modifier, "UInt", 5*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -32*modifier, "UInt", -5*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -24*modifier, "UInt", -3*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -15*modifier, "UInt", 5*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 6*modifier, "UInt", 8*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -14*modifier, "UInt", -3*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -24*modifier, "UInt", -14*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -13*modifier, "UInt", -1*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+}
+
+;UMP-45
+
+else if ump
+
+{
+
+    DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+    sleep 15
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -1*modifier, "UInt", 6*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 8*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -2*modifier, "UInt", 18*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 23*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -9*modifier, "UInt", 23*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -3*modifier, "UInt", 26*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 11*modifier, "UInt", 17*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier, "UInt", 12*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 9*modifier, "UInt", 13*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 18*modifier, "UInt", 8*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 15*modifier, "UInt", 5*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -1*modifier, "UInt", 3*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 5*modifier, "UInt", 6*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 0*modifier, "UInt", 6*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 9*modifier, "UInt", -3*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 5*modifier, "UInt", -1*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -12*modifier, "UInt", 4*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -19*modifier, "UInt", 1*modifier)
+
+    sleep 85
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -1*modifier, "UInt", -2*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 15*modifier, "UInt", -5*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 17*modifier, "UInt", -2*modifier)
+
+    sleep 85
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -6*modifier, "UInt", 3*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -20*modifier, "UInt", -2*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -3*modifier, "UInt", -1*modifier)
+
+    sleep 90
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+}
+
+;AUG
+
+else if aug
+
+{
+
+    obs := GetKeyState(key_zoom) ? (1.2/zoomsens) : 1
+
+
+
+    DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+    sleep 30
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 5*modifier*obs, "UInt", 6*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 0*modifier*obs, "UInt", 13*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -5*modifier*obs, "UInt", 22*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -7*modifier*obs, "UInt", 26*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 5*modifier*obs, "UInt", 29*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 9*modifier*obs, "UInt", 30*modifier*obs)
+
+    sleep 80
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 14*modifier*obs, "UInt", 21*modifier*obs)
+
+    sleep 80
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 6*modifier*obs, "UInt", 15*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 14*modifier*obs, "UInt", 13*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -16*modifier*obs, "UInt", 11*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -5*modifier*obs, "UInt", 6*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 13*modifier*obs, "UInt", 0*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 1*modifier*obs, "UInt", 6*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -22*modifier*obs, "UInt", 5*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -38*modifier*obs, "UInt", -11*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -31*modifier*obs, "UInt", -13*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -3*modifier*obs, "UInt", 6*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -5*modifier*obs, "UInt", 5*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -9*modifier*obs, "UInt", 0*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 24*modifier*obs, "UInt", 1*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 32*modifier*obs, "UInt", 3*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 15*modifier*obs, "UInt", 6*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -5*modifier*obs, "UInt", 1*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 17*modifier*obs, "UInt", -3*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 29*modifier*obs, "UInt", -11*modifier*obs)
+
+    sleep 95
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 19*modifier*obs, "UInt", 0*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -16*modifier*obs, "UInt", 6*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -16*modifier*obs, "UInt", 3*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier*obs, "UInt", 1*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+}
+
+;SG 553
+
+else if sg
+
+{
+
+    obs := GetKeyState(key_zoom) ? (1.2/zoomsens) : 1
+
+
+
+    DllCall("mouse_event", uint, 2, int, 0, int, 0, uint, 0, int, 0)
+
+    sleep 30
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -4*modifier*obs, "UInt", 9*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -13*modifier*obs, "UInt", 15*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -9*modifier*obs, "UInt", 25*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -6*modifier*obs, "UInt", 29*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -8*modifier*obs, "UInt", 31*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -7*modifier*obs, "UInt", 36*modifier*obs)
+
+    sleep 80
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -20*modifier*obs, "UInt", 14*modifier*obs)
+
+    sleep 80
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 14*modifier*obs, "UInt", 17*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -8*modifier*obs, "UInt", 12*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -15*modifier*obs, "UInt", 8*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -5*modifier*obs, "UInt", 5*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 6*modifier*obs, "UInt", 5*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -8*modifier*obs, "UInt", 6*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 2*modifier*obs, "UInt", 11*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -14*modifier*obs, "UInt", -6*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -20*modifier*obs, "UInt", -17*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -18*modifier*obs, "UInt", -9*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -8*modifier*obs, "UInt", -2*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 41*modifier*obs, "UInt", 3*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 56*modifier*obs, "UInt", -5*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 43*modifier*obs, "UInt", -1*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 18*modifier*obs, "UInt", 9*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 14*modifier*obs, "UInt", 9*modifier*obs)
+
+    sleep 88
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 6*modifier*obs, "UInt", 7*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 21*modifier*obs, "UInt", -3*modifier*obs)
+
+    sleep 95
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", 29*modifier*obs, "UInt", -4*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -6*modifier*obs, "UInt", 8*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -15*modifier*obs, "UInt", 5*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+
+
+    DllCall("mouse_event", "UInt", 0x01, "UInt", -38*modifier*obs, "UInt", -5*modifier*obs)
+
+    sleep 89
+
+    if CheckStop(key_shoot, bulletCount, EnableBulletLimit, MaxBullets)
+
+        return
+
+}
+
+return
+
+
+
+CheckStop(keyShoot, ByRef count, limitEnabled, maxCount) {
+
+    count++
+
+    if (!GetKeyState("LButton", "P")) {
+
+        DllCall("mouse_event", uint, 4, int, 0, int, 0, uint, 0, int, 0)
+
+        return true
+
+    }
+
+    if (limitEnabled && count >= maxCount) {
+
+        DllCall("mouse_event", uint, 4, int, 0, int, 0, uint, 0, int, 0)
+
+        KeyWait, LButton
+
+        return true
+
+    }
+
+    return false
+
+}
+
+
+
+ToggleBulletLimit:
+
+Gui, Main:Submit, NoHide
+
+IniWrite, %EnableBulletLimit%, %ConfigFile%, Settings, EnableBulletLimit
+
+return
+
+
+
+UpdateBulletCount:
+
+Gui, Main:Submit, NoHide
+
+IniWrite, %MaxBullets%, %ConfigFile%, Settings, MaxBullets
+
+return
+
+
+
+UpdateBinds:
+
+Gui, Main:Submit, NoHide
+
+key_AK := hk_AK, key_M4A1 := hk_M4A1, key_M4A4 := hk_M4A4
+
+key_Famas := hk_Famas, key_Galil := hk_Galil, key_UMP := hk_UMP
+
+key_AUG := hk_AUG, key_SG := hk_SG, key_HideGUI := hk_HideGUI
+
+key_RCoff := hk_RCoff, key_Terminate := hk_Terminate
+
+key_CounterStrafe := hk_CSStrafe, key_Triggerbot := hk_Triggerbot
+
+SaveConfigToINI()
+
+GoSub, RegisterHotkeys
+
+return
+
+
+
+*~$x::
+
+EnableBulletLimit := !EnableBulletLimit
+
+GuiControl, Main:, EnableBulletLimit, %EnableBulletLimit%
+
+IniWrite, %EnableBulletLimit%, %ConfigFile%, Settings, EnableBulletLimit
+
+return
+
+
+
+MainGuiClose:
+
+SaveConfigToINI()
+
+ExitApp
+
+
+
+*~$F2::
+
+Hotkey, *~$MButton, Toggle
+
+SoundPlay, %A_ScriptDir%\13.mp3
+
+return
+
+
+
+*~$MButton::
+
+sleep 10
+
+loop
+
+{
+
+    GetKeyState, state, MButton, P
+
+    if (state = "U")
+
+        break 
+
+    Sleep 1
+
+    Send, {Blind}{LButton}
+
+}
+
+return 
